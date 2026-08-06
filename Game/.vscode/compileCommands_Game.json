@@ -1,0 +1,26 @@
+[
+	{
+		"file": "F:\\Babel\\Game\\Source\\Game\\Component\\CombatComponent.cpp",
+		"arguments": [
+			"F:\\UE5\\UE5Compiler\\VC\\Tools\\MSVC\\14.44.35207\\bin\\Hostx64\\x64\\cl.exe",
+			"@F:\\Babel\\Game\\.vscode\\compileCommands_Game\\Game.0.rsp"
+		],
+		"directory": "F:\\UE5\\UE_5.8\\Engine\\Source"
+	},
+	{
+		"file": "F:\\Babel\\Game\\Source\\Game\\Component\\StatComponent.cpp",
+		"arguments": [
+			"F:\\UE5\\UE5Compiler\\VC\\Tools\\MSVC\\14.44.35207\\bin\\Hostx64\\x64\\cl.exe",
+			"@F:\\Babel\\Game\\.vscode\\compileCommands_Game\\Game.0.rsp"
+		],
+		"directory": "F:\\UE5\\UE_5.8\\Engine\\Source"
+	},
+	{
+		"file": "F:\\Babel\\Game\\Source\\Game\\Game.cpp",
+		"arguments": [
+			"F:\\UE5\\UE5Compiler\\VC\\Tools\\MSVC\\14.44.35207\\bin\\Hostx64\\x64\\cl.exe",
+			"@F:\\Babel\\Game\\.vscode\\compileCommands_Game\\Game.0.rsp"
+		],
+		"directory": "F:\\UE5\\UE_5.8\\Engine\\Source"
+	}
+]
