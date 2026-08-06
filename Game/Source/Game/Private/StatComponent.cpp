@@ -10,10 +10,15 @@ UStatComponent::UStatComponent()
 	// Default stats
 
 	MaxHealth = 100.0f;
-	Health = MaxHealth;
+	MaxMana = 100.0f;
+	MaxStamina = 100.0f;
 
-	MaxMana = 50.0f;
-	Mana = MaxMana;
+	// Default combat stats
+	Strength = 10.0f;
+	Dexterity = 10.0f;
+	Intelligence = 10.0f;
+	Constitution = 10.0f;
+	Charisma = 10.0f;
 }
 
 
@@ -23,61 +28,103 @@ void UStatComponent::BeginPlay()
 
 	// Runs when game starts
 }
+//Getters and Setters
 
-
-// Reduce health
-
-void UStatComponent::TakeDamage(float Amount)
-{
-	Health -= Amount;
-
-	if (Health < 0)
-	{
-		Health = 0;
-	}
-}
-
-
-// Restore health
-
-void UStatComponent::Heal(float Amount)
-{
-	Health += Amount;
-
-	if (Health > MaxHealth)
-	{
-		Health = MaxHealth;
-	}
-}
-
-
-// Get current health
-
-float UStatComponent::GetHealth() const
-{
-	return Health;
-}
-
-
-// Get current mana
-
-float UStatComponent::GetMana() const
-{
-	return Mana;
-}
-
-
-// Get max health
-
+//MaxHP
 float UStatComponent::GetMaxHealth() const
 {
 	return MaxHealth;
 }
 
+float UStatComponent::SetMaxHealth(float NewMaxHealth)
+{
+	MaxHealth = NewMaxHealth;
+	return MaxHealth;
+}
 
-// Get max mana
 
+//maxMana
 float UStatComponent::GetMaxMana() const
 {
 	return MaxMana;
+}
+
+float UStatComponent::SetMaxMana(float NewMaxMana)
+{
+	MaxMana = NewMaxMana;
+	return MaxMana;
+}
+
+//MaxStamina
+float UStatComponent::GetMaxStamina() const
+{
+	return MaxStamina;
+}
+
+float UStatComponent::SetMaxStamina(float NewMaxStamina)
+{
+	MaxStamina = NewMaxStamina;
+	return MaxStamina;
+}		
+
+//Combat Stats
+
+//Strength
+float UStatComponent::GetStrength() const
+{
+	return Strength;
+}
+
+float UStatComponent::SetStrength(float NewStrength)
+{
+	Strength = NewStrength;
+	return Strength;
+}
+
+//Dexterity
+float UStatComponent::GetDexterity() const
+{
+	return Dexterity;
+}
+
+float UStatComponent::SetDexterity(float NewDexterity)
+{
+	Dexterity = NewDexterity;
+	return Dexterity;
+}
+
+//Intelligence
+float UStatComponent::GetIntelligence() const
+{
+	return Intelligence;
+}
+
+float UStatComponent::SetIntelligence(float NewIntelligence)
+{
+	Intelligence = NewIntelligence;
+	return Intelligence;
+}
+
+//Constitution
+float UStatComponent::SetConstitution(float NewConstitution)
+{
+	Constitution = NewConstitution;
+	return Constitution;
+}
+
+float UStatComponent::GetConstitution() const
+{
+	return Constitution;
+}
+
+//Charisma
+float UStatComponent::SetCharisma(float NewCharisma)
+{
+	Charisma = NewCharisma;
+	return Charisma;
+}
+
+float UStatComponent::GetCharisma() const
+{
+	return Charisma;
 }
