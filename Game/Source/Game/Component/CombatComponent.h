@@ -6,23 +6,24 @@
 #include "Components/ActorComponent.h"
 #include "CombatComponent.generated.h"
 
-
-UCLASS( ClassGroup=(Custom), meta=(BlueprintSpawnableComponent) )
+/**
+* Combat Component handles combat-related functionality for the actor it is attached to. It manages attack, defense, and other combat mechanics.
+*/
+UCLASS(ClassGroup = (Custom), meta = (BlueprintSpawnableComponent))
 class GAME_API UCombatComponent : public UActorComponent
 {
 	GENERATED_BODY()
 
-public:	
-	// Sets default values for this component's properties
+public:
+
 	UCombatComponent();
 
-protected:
-	// Called when the game starts
-	virtual void BeginPlay() override;
+	// Deal damage to another actor
+	UFUNCTION(BlueprintCallable, Category = "Combat")
+	void DealDamage(AActor* Target, float DamageAmount);
 
-public:	
-	// Called every frame
-	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
-
-		
+	// Heal another actor
+	UFUNCTION(BlueprintCallable, Category = "Combat")
+	void HealTarget(AActor* Target, float HealAmount);
 };
+     

@@ -1,34 +1,42 @@
-// Fill out your copyright notice in the Description page of Project Settings.
+#include "CombatComponent.h"
+#include "StatComponent.h"
 
 
-#include "Component/CombatComponent.h"
-
-// Sets default values for this component's properties
 UCombatComponent::UCombatComponent()
 {
-	// Set this component to be initialized when the game starts, and to be ticked every frame.  You can turn these features
-	// off to improve performance if you don't need them.
-	PrimaryComponentTick.bCanEverTick = true;
-
-	// ...
+	PrimaryComponentTick.bCanEverTick = false;
 }
 
 
-// Called when the game starts
-void UCombatComponent::BeginPlay()
+void UCombatComponent::DealDamage(AActor* Target, float DamageAmount)
 {
-	Super::BeginPlay();
+	if (!Target)
+	{
+		return;
+	}
 
-	// ...
-	
+	UStatComponent* TargetStats =
+		Target->FindComponentByClass<UStatComponent>();
+
+	if (TargetStats)
+	{
+		TargetStats->TakeDamage(DamageAmount);
+	}
 }
 
 
-// Called every frame
-void UCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
+void UCombatComponent::HealTarget(AActor* Target, float HealAmount)
 {
-	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	if (!Target)
+	{
+		return;
+	}
 
-	// ...
+	UStatComponent* TargetStats =
+		Target->FindComponentByClass<UStatComponent>();
+
+	if (TargetStats)
+	{
+		TargetStats->Heal(HealAmount);
+	}
 }
-
