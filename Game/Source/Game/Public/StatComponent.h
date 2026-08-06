@@ -36,7 +36,7 @@ private:
 	float MaxHealth;
 
 	//Action Points
-	UPROPERTY(EditAnywhere, Category = "Stats"))
+	UPROPERTY(EditAnywhere, Category = "Stats")
 	float MaxActionPoints;
 
 	//Combat Stats
