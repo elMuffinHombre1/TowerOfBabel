@@ -22,5 +22,13 @@
 			"@F:\\Babel\\Game\\.vscode\\compileCommands_Default\\Game.0.rsp"
 		],
 		"directory": "F:\\UE5\\UE_5.8\\Engine\\Source"
+	},
+	{
+		"file": "F:\\Babel\\Game\\Source\\Game\\LoadoutComponent.cpp",
+		"arguments": [
+			"F:\\UE5\\UE5Compiler\\VC\\Tools\\MSVC\\14.44.35207\\bin\\Hostx64\\x64\\cl.exe",
+			"@F:\\Babel\\Game\\.vscode\\compileCommands_Default\\Game.0.rsp"
+		],
+		"directory": "F:\\UE5\\UE_5.8\\Engine\\Source"
 	}
 ]
