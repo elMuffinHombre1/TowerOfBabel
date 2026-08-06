@@ -35,13 +35,9 @@ private:
 	UPROPERTY(EditAnywhere, Category = "Stats")
 	float MaxHealth;
 
-	//Mana 
-	UPROPERTY(EditAnywhere, Category = "Stats")
-	float MaxMana;
-	
-	//Stamina
-	UPROPERTY(EditAnywhere, Category = "Stats")
-	float MaxStamina;
+	//Action Points
+	UPROPERTY(EditAnywhere, Category = "Stats"))
+	float MaxActionPoints;
 
 	//Combat Stats
 
@@ -70,9 +66,7 @@ public:
 	// Setters
 	float SetMaxHealth(float NewMaxHealth);
 
-	float SetMaxMana(float NewMaxMana);
-
-	float SetMaxStamina(float NewMaxStamina);
+	float SetMaxActionPoints(float NewMaxActionPoints);
 
 	float SetStrength(float NewStrength);
 
@@ -88,9 +82,7 @@ public:
 
 	float GetMaxHealth() const;
 
-	float GetMaxMana() const;
-
-	float GetMaxStamina() const;
+	float GetMaxActionPoints() const;
 
 	float GetStrength() const;
 

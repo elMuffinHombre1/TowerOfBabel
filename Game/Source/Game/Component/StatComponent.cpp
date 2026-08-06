@@ -9,16 +9,14 @@ UStatComponent::UStatComponent()
 
 	// Default stats
 
-	MaxHealth = 100.0f;
-	MaxMana = 100.0f;
-	MaxStamina = 100.0f;
+	MaxHealthPoints = 100.0f;
+	MaxActionPoints = 100.0f;
 
 	// Default combat stats
 	Strength = 10.0f;
 	Dexterity = 10.0f;
 	Intelligence = 10.0f;
 	Constitution = 10.0f;
-	Charisma = 10.0f;
 }
 
 
@@ -42,29 +40,16 @@ float UStatComponent::SetMaxHealth(float NewMaxHealth)
 	return MaxHealth;
 }
 
-
-//maxMana
-float UStatComponent::GetMaxMana() const
+//MaxActionPoints
+float UStatComponent::GetMaxActionPoints() const
 {
-	return MaxMana;
+	return MaxActionPoints;
 }
 
-float UStatComponent::SetMaxMana(float NewMaxMana)
+float UStatComponent::SetMaxActionPoints(float NewMaxActionPoints)
 {
-	MaxMana = NewMaxMana;
-	return MaxMana;
-}
-
-//MaxStamina
-float UStatComponent::GetMaxStamina() const
-{
-	return MaxStamina;
-}
-
-float UStatComponent::SetMaxStamina(float NewMaxStamina)
-{
-	MaxStamina = NewMaxStamina;
-	return MaxStamina;
+	MaxActionPoints = NewMaxActionPoints;
+	return MaxActionPoints;
 }		
 
 //Combat Stats
@@ -115,16 +100,4 @@ float UStatComponent::SetConstitution(float NewConstitution)
 float UStatComponent::GetConstitution() const
 {
 	return Constitution;
-}
-
-//Charisma
-float UStatComponent::SetCharisma(float NewCharisma)
-{
-	Charisma = NewCharisma;
-	return Charisma;
-}
-
-float UStatComponent::GetCharisma() const
-{
-	return Charisma;
 }
