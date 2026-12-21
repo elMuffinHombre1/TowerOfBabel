@@ -1,0 +1,15 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://entities/common/BaseCharacter.gd" id="1_t2kb3"]
+[ext_resource type="Texture2D" path="res://icon.svg" id="2_b4djf"]
+[ext_resource type="Script" path="res://entities/common/CharacterAnimator.gd" id="3_o6tiu"]
+
+[node name="BaseCharacter" type="CharacterBody2D"]
+script = ExtResource("1_t2kb3")
+
+[node name="Placeholder" type="Sprite2D" parent="."]
+scale = Vector2(0.4, 0.4)
+texture = ExtResource("2_b4djf")
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
+script = ExtResource("3_o6tiu")

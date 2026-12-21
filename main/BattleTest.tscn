@@ -1,0 +1,30 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://main/BattleTest.gd" id="1_4qfy8"]
+[ext_resource type="Resource" path="res://dungeon/rooms/test_fight.tres" id="2_81y3e"]
+[ext_resource type="Script" path="res://core/grid/HexGrid.gd" id="3_p3icw"]
+[ext_resource type="PackedScene" path="res://entities/player/Player.tscn" id="4_egdy1"]
+[ext_resource type="Script" path="res://core/turns/TurnManager.gd" id="5_l5umb"]
+[ext_resource type="Script" path="res://entities/enemies/_shared/ai/EnemyAI.gd" id="6_laggx"]
+[ext_resource type="Script" path="res://combat/PostCombat.gd" id="7_x7ng4"]
+
+[node name="BattleTest" type="Node2D"]
+script = ExtResource("1_4qfy8")
+encounter = ExtResource("2_81y3e")
+
+[node name="HexGrid" type="Node2D" parent="."]
+position = Vector2(80, 80)
+script = ExtResource("3_p3icw")
+
+[node name="Player" parent="." instance=ExtResource("4_egdy1")]
+
+[node name="TurnManager" type="Node" parent="."]
+script = ExtResource("5_l5umb")
+
+[node name="EnemyAI" type="Node" parent="." node_paths=PackedStringArray("turn_manager")]
+script = ExtResource("6_laggx")
+turn_manager = NodePath("../TurnManager")
+
+[node name="PostCombat" type="Node" parent="." node_paths=PackedStringArray("turn_manager")]
+script = ExtResource("7_x7ng4")
+turn_manager = NodePath("../TurnManager")
