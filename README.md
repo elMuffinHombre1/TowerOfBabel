@@ -1,6 +1,6 @@
 # Tower of Babel
 
-Turn-based roguelike built in **Godot 4.7** (GDScript, 2D).
+Turn-based roguelike built in **Godot 4.7** (GDScript). 3D characters on a flat hex grid, TFT-style board with cinematic attack shots.
 
 ## Running it
 
@@ -12,6 +12,11 @@ Turn-based roguelike built in **Godot 4.7** (GDScript, 2D).
 - Click a **blue** hex to move (once per turn, before attacking)
 - Click a **red** enemy to attack it
 - `1` / `2` select basic or special attack, `3` drinks a potion, `Enter` ends your turn
+
+**Camera**
+- Default: angled overview of the whole board (TFT style)
+- Every attack cuts to an over-the-shoulder shot of the attacker facing the target, then returns
+- `Tab` toggles a shoulder view of whoever's turn it is; mouse wheel zooms; `Q` / `E` rotate the board view
 
 ## Combat rules
 
@@ -29,11 +34,13 @@ Turn-based roguelike built in **Godot 4.7** (GDScript, 2D).
 
 | Folder | What's in it |
 |---|---|
-| `core/` | Turn order, hex grid, RNG and run state (autoloads: `RNG`, `RunState`) |
+| `core/` | Turn order, hex grid, camera rig, RNG and run state (autoloads: `RNG`, `RunState`) |
 | `combat/` | Actions (`ActionData` + `.tres`), damage maths, post-combat rewards |
 | `entities/` | Characters: shared base, player, enemies and enemy AI |
 | `dungeon/rooms/` | Encounters (`EncounterData` + `.tres`): board size, walls, spawns, enemies |
 | `main/` | Test battle scene |
 | `items/`, `ui/`, `shared/` | Placeholders for later |
+
+Characters are coloured capsules for now. To use a real model, put it inside the `Visual` node of a character scene and delete the `Body` and `Facing` placeholders: `CharacterAnimator` finds its AnimationPlayer and plays animations named `idle`, `walk`, `attack`, `special`, `use_item`, `hurt`, `dodge`, `die`.
 
 New enemies need no code: make a scene inherited from `entities/common/BaseCharacter.tscn`, give it a stats `.tres` and an actions list, then add it to an encounter.

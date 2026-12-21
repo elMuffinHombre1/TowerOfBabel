@@ -1,13 +1,14 @@
-extends Node2D
+extends Node3D
 
 # Root script of BattleTest.tscn.
-# Builds the hex board from an EncounterData, places everyone, starts the fight,
-# and prints the battle to the Output panel.
+# Builds the 3D hex board from an EncounterData, places everyone, starts the fight,
+# drives the camera, and prints the battle to the Output panel.
 #
 # Your turn:  click a BLUE hex to move (once, before attacking)
 #             click a RED enemy to attack it with the selected attack
 #             1 = select basic attack, 2 = select special attack
 #             3 = drink potion, Enter = end turn
+# Camera:     Tab = shoulder view, mouse wheel = zoom, Q / E = rotate
 
 const MOVE_COLOR := Color(0.2, 0.5, 1.0, 0.45)
 const TARGET_COLOR := Color(1.0, 0.15, 0.15, 0.55)
@@ -18,6 +19,7 @@ const SELF_COLOR := Color(1.0, 0.85, 0.2, 0.5)
 @onready var turn_manager: TurnManager = $TurnManager
 @onready var post_combat: PostCombat = $PostCombat
 @onready var grid: HexGrid = $HexGrid
+@onready var camera_rig: CameraRig = $CameraRig
 
 var player: BaseCharacter = null
 var selected_slot: int = 0   # 0 = basic, 1 = special
@@ -28,6 +30,7 @@ func _ready() -> void:
 		encounter = EncounterData.new()   # default 9x7 test board
 
 	grid.build(encounter.grid_width, encounter.grid_height, encounter.walls)
+	camera_rig.frame_board(grid)
 
 	# Spawn the encounter's enemies as children of this scene
 	for enemy_scene in encounter.enemies:
@@ -67,6 +70,7 @@ func _place(unit: BaseCharacter, spawns: Array[Vector2i], index: int) -> void:
 		push_error("Not enough spawn points in the encounter for %s" % unit.name)
 		return
 	grid.place_unit(unit, grid.offset_to_axial(spawns[index]))
+	unit.get_node("Visual").face(grid.get_center())   # everyone starts facing the middle
 
 
 # PLAYER INPUT
@@ -151,7 +155,12 @@ func _hook_logging(c: BaseCharacter) -> void:
 	c.action_performed.connect(_on_action_performed)
 	c.health_changed.connect(_on_health_changed.bind(c))
 	c.character_died.connect(_on_character_died)
-	c.moved.connect(func(_points): print("  %s moves to %s" % [c.name, c.cell]))
+	c.moved.connect(_on_moved.bind(c))
+
+
+func _on_moved(_points: Array, c: BaseCharacter) -> void:
+	print("  %s moves to %s" % [c.name, c.cell])
+	camera_rig.set_active(c, _nearest_opponent_position(c))
 
 
 func _on_round_started(round_number: int) -> void:
@@ -162,10 +171,25 @@ func _on_turn_started(unit: BaseCharacter) -> void:
 	print("\n%s's turn  (AP %d/%d, move %d)" % [unit.name, unit.current_ap, unit.stats.max_ap, unit.get_move_range()])
 	if unit == player:
 		print("  Click blue to move, red to attack | [1] Basic [2] Special [3] Potion x%d [Enter] End turn" % RunState.item_count(&"potion"))
+	camera_rig.set_active(unit, _nearest_opponent_position(unit))
 	_refresh_highlights()
 
 
+func _nearest_opponent_position(unit: BaseCharacter) -> Vector3:
+	var best := grid.get_center()
+	var best_d := INF
+	for other in turn_manager.units:
+		if other.is_alive and other.is_player_controlled != unit.is_player_controlled:
+			var d := unit.global_position.distance_to(other.global_position)
+			if d < best_d:
+				best_d = d
+				best = other.global_position
+	return best
+
+
 func _on_action_performed(user: BaseCharacter, action: ActionData, target: BaseCharacter, result: Dictionary) -> void:
+	if action.kind == ActionData.Kind.ATTACK and target and target != user:
+		camera_rig.play_action_shot(user, target)
 	if action.kind != ActionData.Kind.ATTACK:
 		print("  %s uses %s" % [user.name, action.display_name])
 	elif result["hit"]:

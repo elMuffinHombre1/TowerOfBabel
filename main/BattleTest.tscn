@@ -1,30 +1,60 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=12 format=3]
 
-[ext_resource type="Script" path="res://main/BattleTest.gd" id="1_4qfy8"]
-[ext_resource type="Resource" path="res://dungeon/rooms/test_fight.tres" id="2_81y3e"]
-[ext_resource type="Script" path="res://core/grid/HexGrid.gd" id="3_p3icw"]
-[ext_resource type="PackedScene" path="res://entities/player/Player.tscn" id="4_egdy1"]
-[ext_resource type="Script" path="res://core/turns/TurnManager.gd" id="5_l5umb"]
-[ext_resource type="Script" path="res://entities/enemies/_shared/ai/EnemyAI.gd" id="6_laggx"]
-[ext_resource type="Script" path="res://combat/PostCombat.gd" id="7_x7ng4"]
+[ext_resource type="Script" path="res://main/BattleTest.gd" id="1_81y3e"]
+[ext_resource type="Resource" path="res://dungeon/rooms/test_fight.tres" id="2_p3icw"]
+[ext_resource type="Script" path="res://core/grid/HexGrid.gd" id="3_egdy1"]
+[ext_resource type="Script" path="res://core/camera/CameraRig.gd" id="4_l5umb"]
+[ext_resource type="PackedScene" path="res://entities/player/Player.tscn" id="5_laggx"]
+[ext_resource type="Script" path="res://core/turns/TurnManager.gd" id="6_x7ng4"]
+[ext_resource type="Script" path="res://entities/enemies/_shared/ai/EnemyAI.gd" id="7_elrm8"]
+[ext_resource type="Script" path="res://combat/PostCombat.gd" id="8_fie5t"]
 
-[node name="BattleTest" type="Node2D"]
-script = ExtResource("1_4qfy8")
-encounter = ExtResource("2_81y3e")
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_2hano"]
+sky_top_color = Color(0.32, 0.36, 0.48, 1)
+sky_horizon_color = Color(0.62, 0.6, 0.58, 1)
+ground_bottom_color = Color(0.16, 0.15, 0.17, 1)
+ground_horizon_color = Color(0.62, 0.6, 0.58, 1)
 
-[node name="HexGrid" type="Node2D" parent="."]
-position = Vector2(80, 80)
-script = ExtResource("3_p3icw")
+[sub_resource type="Sky" id="Sky_mss0s"]
+sky_material = SubResource("ProceduralSkyMaterial_2hano")
 
-[node name="Player" parent="." instance=ExtResource("4_egdy1")]
+[sub_resource type="Environment" id="Environment_33cyx"]
+background_mode = 2
+sky = SubResource("Sky_mss0s")
+ambient_light_source = 3
+tonemap_mode = 2
+
+[node name="BattleTest" type="Node3D"]
+script = ExtResource("1_81y3e")
+encounter = ExtResource("2_p3icw")
+
+[node name="HexGrid" type="Node3D" parent="."]
+script = ExtResource("3_egdy1")
+
+[node name="CameraRig" type="Node3D" parent="."]
+script = ExtResource("4_l5umb")
+
+[node name="Camera3D" type="Camera3D" parent="CameraRig"]
+current = true
+fov = 50.0
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.81915206, -0.46984634, 0.32898995, 0, 0.57357645, 0.81915206, -0.57357645, -0.6710101, 0.46984634, 0, 0, 0)
+light_energy = 1.1
+shadow_enabled = true
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_33cyx")
+
+[node name="Player" parent="." instance=ExtResource("5_laggx")]
 
 [node name="TurnManager" type="Node" parent="."]
-script = ExtResource("5_l5umb")
+script = ExtResource("6_x7ng4")
 
 [node name="EnemyAI" type="Node" parent="." node_paths=PackedStringArray("turn_manager")]
-script = ExtResource("6_laggx")
+script = ExtResource("7_elrm8")
 turn_manager = NodePath("../TurnManager")
 
 [node name="PostCombat" type="Node" parent="." node_paths=PackedStringArray("turn_manager")]
-script = ExtResource("7_x7ng4")
+script = ExtResource("8_fie5t")
 turn_manager = NodePath("../TurnManager")

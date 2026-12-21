@@ -5,7 +5,7 @@ extends Node
 # attack from (or as close as it can get), then attack if now in range.
 
 @export var turn_manager: TurnManager
-@export var think_delay: float = 0.6   # gives animations time to play
+@export var think_delay: float = 1.0   # gives animations and the camera time to play
 
 
 func _ready() -> void:
