@@ -16,7 +16,7 @@ Turn-based roguelike built in **Godot 4.7** (GDScript). 3D characters on a flat 
 **Camera** (Expedition 33 style, every change is an eased glide)
 - Default: low over the shoulder of whoever's turn it is, facing their nearest enemy
 - Move: zooms out to a TFT-style board view; while walking it follows behind the character
-- Picking a target swings to frame it; your attacks push in behind you; enemy attacks are shown from behind the one being hit
+- Picking a target swings to frame it; your attacks push in behind you; enemy attacks play out without moving the camera
 - Hold `Space` to peek at the whole board; mouse wheel zooms and `Q` / `E` rotate the board view
 
 ## Combat rules
