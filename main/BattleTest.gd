@@ -5,9 +5,8 @@ extends Node3D
 # drives the camera, and prints the battle to the Output panel.
 #
 # Your turn:  click a BLUE hex to move (once, before attacking)
-#             click a RED enemy to attack it with the selected attack
-#             1 = select basic attack, 2 = select special attack
-#             3 = drink potion, Enter = end turn
+#             menu (bottom right): 1 Basic Attack, 2 Special Attack, 3 Items, 4 End Turn
+#             after picking an attack, click a RED enemy (Esc cancels)
 # Camera:     Tab = shoulder view, mouse wheel = zoom, Q / E = rotate
 
 const MOVE_COLOR := Color(0.2, 0.5, 1.0, 0.45)
@@ -22,7 +21,8 @@ const SELF_COLOR := Color(1.0, 0.85, 0.2, 0.5)
 @onready var camera_rig: CameraRig = $CameraRig
 
 var player: BaseCharacter = null
-var selected_slot: int = 0   # 0 = basic, 1 = special
+var selected_slot: int = -1   # -1 = no attack picked, 0 = basic, 1 = special
+var menu: ActionMenu
 
 
 func _ready() -> void:
@@ -54,13 +54,20 @@ func _ready() -> void:
 			_place(child, encounter.enemy_spawns, enemy_spawn)
 			enemy_spawn += 1
 
+	menu = ActionMenu.new()
+	add_child(menu)
+	menu.attack_selected.connect(_on_attack_selected)
+	menu.attack_cancelled.connect(_on_attack_cancelled)
+	menu.item_used.connect(_on_item_used)
+	menu.end_turn_pressed.connect(func(): player.end_turn())
+
 	turn_manager.round_started.connect(_on_round_started)
 	turn_manager.turn_started.connect(_on_turn_started)
 	turn_manager.battle_ended.connect(_on_battle_ended)
 	post_combat.rewards_granted.connect(_on_rewards_granted)
 	grid.cell_clicked.connect(_on_cell_clicked)
 	if player:
-		player.turn_ended.connect(func(_u): _refresh_highlights())
+		player.turn_ended.connect(_on_player_turn_ended)
 
 	turn_manager.start_battle(participants)
 
@@ -82,50 +89,47 @@ func _on_cell_clicked(cell: Vector2i) -> void:
 	var unit := grid.get_unit_at(cell)
 	if unit != null and not unit.is_player_controlled:
 		var action := _selected_action()
-		if action == null or not player.perform_action(action, unit):
-			print("  Can't hit %s with %s (out of range, no line of sight, or not enough AP)" % [unit.name, action.display_name if action else "nothing"])
+		if action == null:
+			print("  Pick an attack from the menu first (1 or 2)")
+		elif not player.perform_action(action, unit):
+			print("  Can't hit %s with %s (out of range, no line of sight, or not enough AP)" % [unit.name, action.display_name])
 	elif unit == null:
 		if not player.move_to(cell):
 			print("  Can't move there")
 
+	_after_player_action()
+
+
+func _on_player_turn_ended(_unit: BaseCharacter) -> void:
+	selected_slot = -1
+	menu.hide_menu()
 	_refresh_highlights()
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	if player == null or not player.is_turn_active:
-		return
-	var key := event as InputEventKey
-	if key == null or not key.pressed or key.echo:
-		return
-
-	match key.keycode:
-		KEY_1:
-			_select(0)
-		KEY_2:
-			_select(1)
-		KEY_3:
-			_use_potion()
-		KEY_ENTER, KEY_KP_ENTER:
-			player.end_turn()
-
-
-func _select(slot: int) -> void:
-	if slot >= player.actions.size():
-		print("  Nothing in action slot %d" % (slot + 1))
-		return
+func _on_attack_selected(slot: int) -> void:
 	selected_slot = slot
-	print("  Selected %s" % player.actions[slot].display_name)
 	_refresh_highlights()
 
 
-func _use_potion() -> void:
-	if player.actions.size() < 3 or not player.perform_action(player.actions[2]):
-		print("  Can't use a potion right now")
+func _on_attack_cancelled() -> void:
+	selected_slot = -1
+	_refresh_highlights()
+
+
+func _on_item_used(action: ActionData) -> void:
+	if not player.perform_action(action):
+		print("  Can't use %s right now" % action.display_name)
+	_after_player_action()
+
+
+func _after_player_action() -> void:
+	if player.is_turn_active:
+		menu.refresh()
 	_refresh_highlights()
 
 
 func _selected_action() -> ActionData:
-	if selected_slot < player.actions.size():
+	if selected_slot >= 0 and selected_slot < player.actions.size():
 		return player.actions[selected_slot]
 	return null
 
@@ -170,7 +174,10 @@ func _on_round_started(round_number: int) -> void:
 func _on_turn_started(unit: BaseCharacter) -> void:
 	print("\n%s's turn  (AP %d/%d, move %d)" % [unit.name, unit.current_ap, unit.stats.max_ap, unit.get_move_range()])
 	if unit == player:
-		print("  Click blue to move, red to attack | [1] Basic [2] Special [3] Potion x%d [Enter] End turn" % RunState.item_count(&"potion"))
+		selected_slot = -1
+		menu.show_for(player)
+	else:
+		menu.hide_menu()
 	camera_rig.set_active(unit, _nearest_opponent_position(unit))
 	_refresh_highlights()
 
@@ -210,6 +217,7 @@ func _on_character_died(c: BaseCharacter) -> void:
 func _on_battle_ended(player_won: bool) -> void:
 	print("\n*** %s ***" % ("VICTORY" if player_won else "DEFEAT - run reset"))
 	grid.set_highlights({})
+	menu.hide_menu()
 
 
 func _on_rewards_granted(gold: int, items: Dictionary) -> void:

@@ -10,8 +10,8 @@ Turn-based roguelike built in **Godot 4.7** (GDScript). 3D characters on a flat 
 
 **Your turn**
 - Click a **blue** hex to move (once per turn, before attacking)
-- Click a **red** enemy to attack it
-- `1` / `2` select basic or special attack, `3` drinks a potion, `Enter` ends your turn
+- Command menu (bottom right): `1` Basic Attack, `2` Special Attack, `3` Items, `4` End Turn
+- After picking an attack, click a **red** enemy (`Esc` cancels)
 
 **Camera**
 - Default: angled overview of the whole board (TFT style)
@@ -38,6 +38,7 @@ Turn-based roguelike built in **Godot 4.7** (GDScript). 3D characters on a flat 
 | `combat/` | Actions (`ActionData` + `.tres`), damage maths, post-combat rewards |
 | `entities/` | Characters: shared base, player, enemies and enemy AI |
 | `dungeon/rooms/` | Encounters (`EncounterData` + `.tres`): board size, walls, spawns, enemies |
+| `ui/hud/` | Command menu (`ActionMenu`) |
 | `main/` | Test battle scene |
 | `items/`, `ui/`, `shared/` | Placeholders for later |
 
