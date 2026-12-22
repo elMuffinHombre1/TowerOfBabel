@@ -8,15 +8,16 @@ Turn-based roguelike built in **Godot 4.7** (GDScript). 3D characters on a flat 
 2. Press **F5**. The main scene is `main/BattleTest.tscn`, a test fight on a hex board.
 3. The battle log prints to the **Output** panel.
 
-**Your turn**
-- Click a **blue** hex to move (once per turn, before attacking)
-- Command menu (bottom right): `1` Basic Attack, `2` Special Attack, `3` Items, `4` End Turn
-- After picking an attack, click a **red** enemy (`Esc` cancels)
+**Your turn** (command menu, bottom right)
+- `1` Move: the camera zooms out, click a **blue** hex (once per turn, before attacking)
+- `2` Basic Attack / `3` Special Attack: click a **red** enemy, or `Tab` / arrow keys to cycle and `Enter` to confirm
+- `4` Items, `5` End Turn. `Esc` cancels Move or an attack
 
-**Camera**
-- Default: angled overview of the whole board (TFT style)
-- Every attack cuts to an over-the-shoulder shot of the attacker facing the target, then returns
-- `Tab` toggles a shoulder view of whoever's turn it is; mouse wheel zooms; `Q` / `E` rotate the board view
+**Camera** (Expedition 33 style, every change is an eased glide)
+- Default: low over the shoulder of whoever's turn it is, facing their nearest enemy
+- Move: zooms out to a TFT-style board view; while walking it follows behind the character
+- Picking a target swings to frame it; your attacks push in behind you; enemy attacks are shown from behind the one being hit
+- Hold `Space` to peek at the whole board; mouse wheel zooms and `Q` / `E` rotate the board view
 
 ## Combat rules
 

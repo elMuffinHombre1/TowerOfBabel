@@ -2,23 +2,28 @@ class_name ActionMenu
 extends CanvasLayer
 
 # Command menu for the player's turn (bottom right):
-#   1  Basic Attack     -> then click a red enemy
-#   2  Special Attack   -> then click a red enemy
-#   3  Items >          -> opens the item list (1, 2, 3... to use, Esc to go back)
-#   4  End Turn
-# Esc cancels a selected attack. Moving is still done by clicking a blue hex.
+#   1  Move             -> camera zooms out, click a blue hex
+#   2  Basic Attack     -> pick a red enemy (click, or Tab / arrows + Enter)
+#   3  Special Attack   -> same
+#   4  Items >          -> item list (1, 2, 3... to use, Esc to go back)
+#   5  End Turn
+# Esc cancels Move or a selected attack.
 # Builds its own UI in code, so it only needs adding to the scene (or with .new()).
 
-signal attack_selected(slot: int)        # 0 = basic, 1 = special
-signal attack_cancelled
+signal move_selected
+signal attack_selected(slot: int)        # action slot: 0 = basic, 1 = special
+signal selection_cancelled
 signal item_used(action: ActionData)
 signal end_turn_pressed
+
+enum Mode { NONE, MOVE, ATTACK }
 
 const BASIC_SLOT := 0
 const SPECIAL_SLOT := 1
 
 var player: BaseCharacter = null
-var selected_slot: int = -1
+var mode: Mode = Mode.NONE
+var attack_slot: int = -1
 
 var _info: Label
 var _main: VBoxContainer
@@ -38,7 +43,7 @@ func _ready() -> void:
 	panel.offset_bottom = -24.0
 	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	panel.custom_minimum_size = Vector2(300, 0)
+	panel.custom_minimum_size = Vector2(320, 0)
 	add_child(panel)
 
 	var margin := MarginContainer.new()
@@ -55,11 +60,11 @@ func _ready() -> void:
 
 	_main = VBoxContainer.new()
 	box.add_child(_main)
-	for i in 4:
+	for i in 5:
 		var b := Button.new()
 		b.custom_minimum_size = Vector2(0, 44)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.toggle_mode = i < 2            # attacks stay pressed while you pick a target
+		b.toggle_mode = i < 3            # Move and attacks stay pressed while choosing
 		b.focus_mode = Control.FOCUS_NONE
 		b.pressed.connect(_on_main_pressed.bind(i))
 		_main.add_child(b)
@@ -76,7 +81,8 @@ func _ready() -> void:
 
 func show_for(unit: BaseCharacter) -> void:
 	player = unit
-	selected_slot = -1
+	mode = Mode.NONE
+	attack_slot = -1
 	_show_main()
 	visible = true
 	refresh()
@@ -84,31 +90,44 @@ func show_for(unit: BaseCharacter) -> void:
 
 func hide_menu() -> void:
 	visible = false
-	selected_slot = -1
+	mode = Mode.NONE
+	attack_slot = -1
+
+
+# Back to the plain menu (e.g. after the move finished)
+func clear_selection() -> void:
+	mode = Mode.NONE
+	attack_slot = -1
+	refresh()
 
 
 func refresh() -> void:
 	if player == null:
 		return
-	var move_hint := "Click a blue hex to move" if player.can_move() else "Already moved"
-	if selected_slot >= 0:
-		move_hint = "Click a red enemy  (Esc to cancel)"
+	var hint := "Choose an action"
+	match mode:
+		Mode.MOVE:
+			hint = "Click a blue hex  (Esc to cancel)"
+		Mode.ATTACK:
+			hint = "Click a red enemy, or Tab + Enter  (Esc to cancel)"
 	_info.text = "%s   HP %d/%d   AP %d/%d\n%s" % [
 		player.name, player.current_health, player.stats.max_health,
-		player.current_ap, player.stats.max_ap, move_hint]
+		player.current_ap, player.stats.max_ap, hint]
 
 	var basic := _action_at(BASIC_SLOT)
 	var special := _action_at(SPECIAL_SLOT)
-	_set_button(0, "1   %s" % (basic.display_name if basic else "Basic Attack"), basic != null and player.can_use(basic))
+	_set_button(0, "1   Move  (%d hexes)" % player.get_move_range() if player.can_move() else "1   Move  (done)", player.can_move())
+	_set_button(1, "2   %s" % (basic.display_name if basic else "Basic Attack"), basic != null and player.can_use(basic))
 	if special:
-		_set_button(1, "2   %s  (%d AP)" % [special.display_name, special.ap_cost], player.can_use(special))
+		_set_button(2, "3   %s  (%d AP)" % [special.display_name, special.ap_cost], player.can_use(special))
 	else:
-		_set_button(1, "2   Special Attack", false)
-	_set_button(2, "3   Items  >", _usable_items().size() > 0)
-	_set_button(3, "4   End Turn", true)
+		_set_button(2, "3   Special Attack", false)
+	_set_button(3, "4   Items  >", _usable_items().size() > 0)
+	_set_button(4, "5   End Turn", true)
 
-	for i in 2:
-		_buttons[i].set_pressed_no_signal(selected_slot == i)
+	_buttons[0].set_pressed_no_signal(mode == Mode.MOVE)
+	_buttons[1].set_pressed_no_signal(mode == Mode.ATTACK and attack_slot == BASIC_SLOT)
+	_buttons[2].set_pressed_no_signal(mode == Mode.ATTACK and attack_slot == SPECIAL_SLOT)
 
 	if _items.visible:
 		_build_item_list()
@@ -118,22 +137,32 @@ func refresh() -> void:
 
 func _on_main_pressed(index: int) -> void:
 	match index:
-		0, 1:
-			if selected_slot == index:
-				_cancel_attack()
-			else:
-				selected_slot = index
-				attack_selected.emit(index)
-		2:
-			_show_items()
+		0:
+			if mode == Mode.MOVE:
+				_cancel()
+				return
+			mode = Mode.MOVE
+			attack_slot = -1
+			move_selected.emit()
+		1, 2:
+			var slot := index - 1
+			if mode == Mode.ATTACK and attack_slot == slot:
+				_cancel()
+				return
+			mode = Mode.ATTACK
+			attack_slot = slot
+			attack_selected.emit(slot)
 		3:
+			_show_items()
+		4:
 			end_turn_pressed.emit()
 	refresh()
 
 
-func _cancel_attack() -> void:
-	selected_slot = -1
-	attack_cancelled.emit()
+func _cancel() -> void:
+	mode = Mode.NONE
+	attack_slot = -1
+	selection_cancelled.emit()
 	refresh()
 
 
@@ -145,8 +174,8 @@ func _set_button(i: int, text: String, enabled: bool) -> void:
 # ITEMS SUBMENU
 
 func _show_items() -> void:
-	if selected_slot >= 0:
-		_cancel_attack()
+	if mode != Mode.NONE:
+		_cancel()
 	_main.visible = false
 	_items.visible = true
 	_build_item_list()
@@ -209,13 +238,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			handled = false
 	else:
 		match key.keycode:
-			KEY_1, KEY_2, KEY_3, KEY_4:
+			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5:
 				var i := key.keycode - KEY_1
 				if not _buttons[i].disabled:
 					_on_main_pressed(i)
 			KEY_ESCAPE:
-				if selected_slot >= 0:
-					_cancel_attack()
+				if mode != Mode.NONE:
+					_cancel()
 			_:
 				handled = false
 
