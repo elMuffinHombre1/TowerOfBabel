@@ -8,6 +8,7 @@ extends Node3D
 # Encounters are written in (column, row) and converted with offset_to_axial().
 
 signal cell_clicked(cell: Vector2i)
+signal cell_hovered(cell: Vector2i, on_board: bool)   # fires when the mouse moves onto a different hex
 
 const DIRECTIONS: Array[Vector2i] = [
 	Vector2i(1, 0), Vector2i(1, -1), Vector2i(0, -1),
@@ -39,6 +40,7 @@ var _materials: Dictionary = {}  # { Color: StandardMaterial3D }  cache
 var _floor_mesh: CylinderMesh
 var _wall_mesh: CylinderMesh
 var _decor: Array[Node3D] = []   # board slab and outline mesh, rebuilt with the board
+var _hovered: Variant = null     # last hex under the mouse, or null when off the board
 
 const OVERLAY_HEIGHT := 0.01     # hexes sit this thin on top of the board
 const LINE_LIFT := 0.015         # outlines just above the hexes
@@ -365,21 +367,34 @@ func _material_for(color: Color) -> StandardMaterial3D:
 	return _materials[color]
 
 
-# CLICKING: cast a ray from the camera through the mouse onto the floor
+# MOUSE: cast a ray from the camera through the mouse onto the floor
 
 func _unhandled_input(event: InputEvent) -> void:
-	var click := event as InputEventMouseButton
-	if click == null or not click.pressed or click.button_index != MOUSE_BUTTON_LEFT:
+	var motion := event as InputEventMouseMotion
+	if motion:
+		var over = _cell_under(motion.position)
+		if over != _hovered:
+			_hovered = over
+			cell_hovered.emit(over if over != null else Vector2i.ZERO, over != null)
 		return
+
+	var click := event as InputEventMouseButton
+	if click and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
+		var cell = _cell_under(click.position)
+		if cell != null:
+			cell_clicked.emit(cell)
+
+
+# The hex under a screen position, or null if the mouse is off the board
+func _cell_under(screen_pos: Vector2) -> Variant:
 	var camera := get_viewport().get_camera_3d()
 	if camera == null:
-		return
-	var origin := camera.project_ray_origin(click.position)
-	var direction := camera.project_ray_normal(click.position)
+		return null
+	var origin := camera.project_ray_origin(screen_pos)
+	var direction := camera.project_ray_normal(screen_pos)
 	var hit = Plane(Vector3.UP, global_position.y).intersects_ray(origin, direction)
 	if hit == null:
-		return
+		return null
 	var local := to_local(hit)
 	var cell := local_to_cell(Vector2(local.x, local.z))
-	if cells.has(cell):
-		cell_clicked.emit(cell)
+	return cell if cells.has(cell) else null

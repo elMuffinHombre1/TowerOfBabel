@@ -2,7 +2,7 @@ class_name ActionMenu
 extends CanvasLayer
 
 # Command menu for the player's turn (bottom right):
-#   1  Move             -> camera zooms out, click a blue hex
+#   1  Move             -> hover a hex to preview the path, click to walk
 #   2  Basic Attack     -> pick a red enemy (click, or Tab / arrows + Enter)
 #   3  Special Attack   -> same
 #   4  Items >          -> item list (1, 2, 3... to use, Esc to go back)
@@ -107,9 +107,9 @@ func refresh() -> void:
 	var hint := "Choose an action"
 	match mode:
 		Mode.MOVE:
-			hint = "Click a blue hex  (Esc to cancel)"
+			hint = "Hover a hex to preview, click to walk  (Esc to cancel)"
 		Mode.ATTACK:
-			hint = "Click a red enemy, or Tab + Enter  (Esc to cancel)"
+			hint = "Click a red enemy, or Tab + Enter  (Esc cancels)"
 	_info.text = hint   # HP and AP are on the player HUD, top left
 
 	var basic := _action_at(BASIC_SLOT)

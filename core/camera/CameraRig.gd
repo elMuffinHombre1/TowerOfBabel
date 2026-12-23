@@ -1,21 +1,22 @@
 class_name CameraRig
 extends Node3D
 
-# Expedition 33 style battle camera with a zoom-out for movement.
+# Expedition 33 style battle camera that always stays behind the player.
 # Every change of shot is an eased glide (no snapping), and the camera keeps to
 # the same shoulder so shots never flip sides.
 #
-#   BEHIND    default: low over the shoulder of whoever's turn it is, facing a target
-#   OVERVIEW  zoomed-out TFT view of the board (used while choosing where to move)
-#   CHASE     follows behind a character while it walks
-#   ATTACK    push-in behind the attacker (your attacks)
-#   REVERSE   from behind the defender, facing the attacker (enemy attacks)
+#   BEHIND    default: low over the player's shoulder, turned to face a target
+#             (the nearest enemy, the focused target, or the enemy whose turn it is)
+#   PLAN      the same shot lifted a little higher and further back, used while
+#             picking a hex to move to
+#   ATTACK    push-in behind the player when they attack
+#   OVERVIEW  zoomed-out board view, only while Space is held (or if the player is gone)
 #
 # Attack shots hold for `hold_time`; shots asked for during the hold wait their turn.
 # Hold Space to peek at the overview. Mouse wheel zooms and Q / E rotate the overview.
 # Needs a Camera3D child called "Camera3D".
 
-enum Shot { OVERVIEW, BEHIND, CHASE, ATTACK, REVERSE }
+enum Shot { OVERVIEW, BEHIND, PLAN, ATTACK }
 
 @export var blend_time: float = 0.9        # seconds to glide between shots
 @export var follow_smoothing: float = 6.0   # how tightly a finished shot tracks moving characters
@@ -37,9 +38,10 @@ enum Shot { OVERVIEW, BEHIND, CHASE, ATTACK, REVERSE }
 @export var attack_up: float = 1.6
 @export var attack_side: float = 1.3
 
-@export_group("Chase")
-@export var chase_back: float = 4.2
-@export var chase_up: float = 2.8
+@export_group("Plan (picking a hex to move to)")
+@export var plan_back: float = 5.0
+@export var plan_up: float = 3.6
+@export var plan_side: float = 1.4
 
 @onready var camera: Camera3D = $Camera3D
 
@@ -75,17 +77,14 @@ func show_behind(subject: Node3D, target: Node3D) -> void:
 	_request(Shot.BEHIND, subject, target)
 
 
-func show_chase(subject: Node3D) -> void:
-	_request(Shot.CHASE, subject, null)
+# Lifted behind shot for choosing where to move
+func show_plan(subject: Node3D, target: Node3D) -> void:
+	_request(Shot.PLAN, subject, target)
 
 
 func show_attack(attacker: Node3D, target: Node3D) -> void:
 	_set_shot(Shot.ATTACK, attacker, target, true)
 
-
-# Behind the defender, looking at whoever is attacking them
-func show_reverse(attacker: Node3D, defender: Node3D) -> void:
-	_set_shot(Shot.REVERSE, defender, attacker, true)
 
 
 func is_holding() -> bool:
@@ -109,7 +108,7 @@ func _set_shot(shot: Shot, subject: Node3D, target: Node3D, lock: bool) -> void:
 	_show_label(_subject, true)
 	_shot = shot
 	_subject = subject
-	if shot != Shot.OVERVIEW and shot != Shot.CHASE:
+	if shot != Shot.OVERVIEW:
 		_show_label(_subject, false)   # the one we're behind doesn't need a floating name
 	_target = target
 	_pending = []
@@ -121,7 +120,7 @@ func _set_shot(shot: Shot, subject: Node3D, target: Node3D, lock: bool) -> void:
 # Use whichever shoulder is closer to where the camera already is,
 # so consecutive shots stay on the same side of the action
 func _pick_shoulder() -> void:
-	if _shot == Shot.OVERVIEW or _shot == Shot.CHASE or not is_instance_valid(_subject):
+	if _shot == Shot.OVERVIEW or not is_instance_valid(_subject):
 		return
 	var here := camera.global_position
 	_side = 1.0
@@ -165,12 +164,12 @@ func _desired() -> Transform3D:
 	if _shot != Shot.OVERVIEW and not is_instance_valid(_subject):
 		return _overview_transform()
 	match _shot:
-		Shot.BEHIND, Shot.REVERSE:
+		Shot.BEHIND:
 			return _behind_transform(behind_back, behind_up, behind_side, 0.55)
+		Shot.PLAN:
+			return _behind_transform(plan_back, plan_up, plan_side, 0.3)
 		Shot.ATTACK:
 			return _behind_transform(attack_back, attack_up, attack_side, 0.5)
-		Shot.CHASE:
-			return _chase_transform()
 	return _overview_transform()
 
 
@@ -191,15 +190,6 @@ func _behind_transform(back: float, up: float, side: float, bias: float) -> Tran
 	var right := dir.cross(Vector3.UP).normalized()
 	var pos := from - dir * back + Vector3.UP * up + right * side * _side
 	var aim := from.lerp(look, bias) + Vector3.UP * 0.9 + right * frame_shift * _side
-	return Transform3D(Basis(), pos).looking_at(aim, Vector3.UP)
-
-
-func _chase_transform() -> Transform3D:
-	var fwd := -_subject.global_basis.z
-	fwd.y = 0.0
-	fwd = fwd.normalized() if fwd.length() > 0.01 else Vector3.FORWARD
-	var pos := _subject.global_position - fwd * chase_back + Vector3.UP * chase_up
-	var aim := _subject.global_position + fwd * 2.5 + Vector3.UP * 0.6
 	return Transform3D(Basis(), pos).looking_at(aim, Vector3.UP)
 
 
