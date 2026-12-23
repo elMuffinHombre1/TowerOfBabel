@@ -2,7 +2,8 @@ extends Node3D
 
 # Root script of BattleTest.tscn.
 # Builds the 3D hex board from an EncounterData, places everyone, starts the fight,
-# drives the camera, and prints the battle to the Output panel.
+# drives the camera, and logs the battle to the on-screen combat log (top right)
+# and the Output panel. The player's HP and AP are shown top left.
 #
 # Your turn (command menu, bottom right):
 #   1 Move            camera zooms out, click a BLUE hex
@@ -27,6 +28,8 @@ const CLICK_RADIUS := 70.0   # pixels: how close to an enemy a click must be
 
 var player: BaseCharacter = null
 var menu: ActionMenu
+var hud: PlayerHud
+var combat_log: CombatLog
 
 var move_mode: bool = false
 var selected_slot: int = -1            # -1 = no attack picked, 0 = basic, 1 = special
@@ -62,6 +65,13 @@ func _ready() -> void:
 		else:
 			_place(child, encounter.enemy_spawns, enemy_spawn)
 			enemy_spawn += 1
+
+	hud = PlayerHud.new()
+	add_child(hud)
+	if player:
+		hud.track(player)
+	combat_log = CombatLog.new()
+	add_child(combat_log)
 
 	menu = ActionMenu.new()
 	add_child(menu)
@@ -111,7 +121,7 @@ func _on_player_turn_ended(_unit: BaseCharacter) -> void:
 
 # Every walk: chase the walker, then settle back behind them facing the nearest foe
 func _on_unit_moved(points: Array, unit: BaseCharacter) -> void:
-	print("  %s moves to %s" % [unit.name, unit.cell])
+	_log("%s moves %d hexes" % [unit.name, points.size()], unit)
 	camera_rig.show_chase(unit)
 	var walk_time: float = points.size() * unit.get_node("Visual").step_time
 	await get_tree().create_timer(walk_time + 0.2).timeout
@@ -125,12 +135,12 @@ func _on_action_performed(user: BaseCharacter, action: ActionData, target: BaseC
 		camera_rig.show_attack(user, target)      # push in behind you
 
 	if action.kind != ActionData.Kind.ATTACK:
-		print("  %s uses %s" % [user.name, action.display_name])
+		_log("%s uses %s" % [user.name, action.display_name], user)
 	elif result["hit"]:
 		var crit := "  CRIT!" if result["crit"] else ""
-		print("  %s -> %s on %s: %d dmg%s" % [user.name, action.display_name, target.name, result["damage"], crit])
+		_log("%s: %s on %s, %d dmg%s" % [user.name, action.display_name, target.name, result["damage"], crit], user)
 	else:
-		print("  %s -> %s on %s: MISS" % [user.name, action.display_name, target.name])
+		_log("%s: %s on %s, miss" % [user.name, action.display_name, target.name], user)
 
 
 func _nearest_opponent(unit: BaseCharacter) -> BaseCharacter:
@@ -164,7 +174,7 @@ func _on_attack_selected(slot: int) -> void:
 	# start on the closest target
 	targets.sort_custom(func(a, b): return player.global_position.distance_to(a.global_position) < player.global_position.distance_to(b.global_position))
 	if targets.is_empty():
-		print("  No enemy in range for %s" % action.display_name)
+		_log("No enemy in range for %s" % action.display_name)
 		camera_rig.show_behind(player, _nearest_opponent(player))
 	else:
 		_focus_target(0)
@@ -179,7 +189,7 @@ func _on_selection_cancelled() -> void:
 
 func _on_item_used(action: ActionData) -> void:
 	if not player.perform_action(action):
-		print("  Can't use %s right now" % action.display_name)
+		_log("Can't use %s right now" % action.display_name)
 	_after_player_action()
 
 
@@ -206,7 +216,7 @@ func _confirm_attack(target: BaseCharacter) -> void:
 	var action := _selected_action()
 	if action and player.perform_action(action, target):
 		return   # attacking ends the turn
-	print("  Can't hit %s with %s" % [target.name, action.display_name if action else "nothing"])
+	_log("Can't hit %s with %s" % [target.name, action.display_name if action else "nothing"])
 	_after_player_action()
 
 
@@ -226,7 +236,7 @@ func _on_cell_clicked(cell: Vector2i) -> void:
 		move_mode = false
 		menu.clear_selection()
 	else:
-		print("  Can't move there")
+		_log("Can't move there")
 	_after_player_action()
 
 
@@ -287,7 +297,15 @@ func _refresh_highlights() -> void:
 	grid.set_highlights(marks)
 
 
-# LOGGING
+# LOGGING: every line goes to the on-screen combat log and the Output panel
+
+func _log(text: String, unit: BaseCharacter = null) -> void:
+	print("  " + text)
+	var who := "system"
+	if unit:
+		who = "player" if unit.is_player_controlled else "enemy"
+	combat_log.add_line(text, who)
+
 
 func _hook_unit(c: BaseCharacter) -> void:
 	c.action_performed.connect(_on_action_performed)
@@ -297,7 +315,8 @@ func _hook_unit(c: BaseCharacter) -> void:
 
 
 func _on_round_started(round_number: int) -> void:
-	print("\n=== Round %d ===" % round_number)
+	print("")
+	_log("Round %d" % round_number)
 
 
 func _on_health_changed(hp: int, max_hp: int, c: BaseCharacter) -> void:
@@ -305,15 +324,17 @@ func _on_health_changed(hp: int, max_hp: int, c: BaseCharacter) -> void:
 
 
 func _on_character_died(c: BaseCharacter) -> void:
-	print("    %s dies" % c.name)
+	_log("%s is defeated" % c.name, c)
 
 
 func _on_battle_ended(player_won: bool) -> void:
-	print("\n*** %s ***" % ("VICTORY" if player_won else "DEFEAT - run reset"))
+	_log("Victory!" if player_won else "Defeat. The run resets.")
 	grid.set_highlights({})
 	menu.hide_menu()
 	camera_rig.show_overview()
 
 
 func _on_rewards_granted(gold: int, items: Dictionary) -> void:
-	print("Rewards: %d gold, items %s | Run total: %d gold, inventory %s" % [gold, items, RunState.gold, RunState.inventory])
+	var loot := "  + a potion" if items.has(&"potion") else ""
+	_log("Rewards: %d gold%s" % [gold, loot])
+	print("  Run total: %d gold, inventory %s" % [RunState.gold, RunState.inventory])

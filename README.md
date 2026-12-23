@@ -13,6 +13,10 @@ Turn-based roguelike built in **Godot 4.7** (GDScript). 3D characters on a flat 
 - `2` Basic Attack / `3` Special Attack: click a **red** enemy, or `Tab` / arrow keys to cycle and `Enter` to confirm
 - `4` Items, `5` End Turn. `Esc` cancels Move or an attack
 
+**HUD**
+- Top left: player name, HP bar (turns red at 30% or below) and AP
+- Top right: combat log of the last 10 actions, blue for you, red for enemies
+
 **Camera** (Expedition 33 style, every change is an eased glide)
 - Default: low over the shoulder of whoever's turn it is, facing their nearest enemy
 - Move: zooms out to a TFT-style board view; while walking it follows behind the character
@@ -39,7 +43,7 @@ Turn-based roguelike built in **Godot 4.7** (GDScript). 3D characters on a flat 
 | `combat/` | Actions (`ActionData` + `.tres`), damage maths, post-combat rewards |
 | `entities/` | Characters: shared base, player, enemies and enemy AI |
 | `dungeon/rooms/` | Encounters (`EncounterData` + `.tres`): board size, walls, spawns, enemies |
-| `ui/hud/` | Command menu (`ActionMenu`) |
+| `ui/hud/` | Command menu (`ActionMenu`), player HP panel (`PlayerHud`), combat log (`CombatLog`) |
 | `main/` | Test battle scene |
 | `items/`, `ui/`, `shared/` | Placeholders for later |
 

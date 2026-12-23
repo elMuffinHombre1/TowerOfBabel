@@ -110,9 +110,7 @@ func refresh() -> void:
 			hint = "Click a blue hex  (Esc to cancel)"
 		Mode.ATTACK:
 			hint = "Click a red enemy, or Tab + Enter  (Esc to cancel)"
-	_info.text = "%s   HP %d/%d   AP %d/%d\n%s" % [
-		player.name, player.current_health, player.stats.max_health,
-		player.current_ap, player.stats.max_ap, hint]
+	_info.text = hint   # HP and AP are on the player HUD, top left
 
 	var basic := _action_at(BASIC_SLOT)
 	var special := _action_at(SPECIAL_SLOT)
