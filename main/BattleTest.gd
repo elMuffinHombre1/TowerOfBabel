@@ -6,14 +6,18 @@ extends Node3D
 # and the Output panel. The player's HP and AP are shown top left.
 #
 # Your turn (command menu, bottom right):
-#   1 Move            camera zooms out, click a BLUE hex
+#   1 Move            faint blue hexes appear; hover one to preview the path, click to walk
 #   2 Basic Attack    click a RED enemy, or Tab / arrow keys to cycle and Enter to confirm
 #   3 Special Attack  same
 #   4 Items           potions etc.
 #   5 End Turn
-#   Esc cancels Move or an attack. Hold Space to peek at the whole board.
+#   Esc or right-click cancels Move or an attack. Hold Space to peek at the whole board.
+# The camera always stays behind the player; on enemy turns it turns to watch the
+# enemy that is acting.
 
-const MOVE_COLOR := Color(0.2, 0.5, 1.0, 0.45)
+const MOVE_COLOR := Color(0.25, 0.55, 1.0, 0.22)    # reachable, faint
+const PATH_COLOR := Color(0.35, 0.7, 1.0, 0.55)     # hexes on the hovered path
+const DEST_COLOR := Color(0.75, 0.95, 1.0, 0.85)    # the hovered destination
 const TARGET_COLOR := Color(1.0, 0.15, 0.15, 0.45)
 const FOCUS_COLOR := Color(1.0, 0.1, 0.1, 0.85)
 const SELF_COLOR := Color(1.0, 0.85, 0.2, 0.5)
@@ -35,6 +39,7 @@ var move_mode: bool = false
 var selected_slot: int = -1            # -1 = no attack picked, 0 = basic, 1 = special
 var targets: Array[BaseCharacter] = [] # enemies the selected attack can hit
 var target_index: int = 0
+var hover_path: Array[Vector2i] = []   # path to the hovered hex in Move mode
 
 
 func _ready() -> void:
@@ -86,6 +91,7 @@ func _ready() -> void:
 	turn_manager.battle_ended.connect(_on_battle_ended)
 	post_combat.rewards_granted.connect(_on_rewards_granted)
 	grid.cell_clicked.connect(_on_cell_clicked)
+	grid.cell_hovered.connect(_on_cell_hovered)
 	if player:
 		player.turn_ended.connect(_on_player_turn_ended)
 
@@ -105,7 +111,7 @@ func _place(unit: BaseCharacter, spawns: Array[Vector2i], index: int) -> void:
 func _on_turn_started(unit: BaseCharacter) -> void:
 	print("\n%s's turn  (AP %d/%d, move %d)" % [unit.name, unit.current_ap, unit.stats.max_ap, unit.get_move_range()])
 	_reset_selection()
-	camera_rig.show_behind(unit, _nearest_opponent(unit))
+	_aim_camera(unit)
 	if unit == player:
 		menu.show_for(player)
 	else:
@@ -119,19 +125,25 @@ func _on_player_turn_ended(_unit: BaseCharacter) -> void:
 	_refresh_highlights()
 
 
-# Every walk: chase the walker, then settle back behind them facing the nearest foe
+# Walks: the camera stays behind the player and keeps tracking (an enemy walking
+# is already the camera's target, so it is followed automatically)
 func _on_unit_moved(points: Array, unit: BaseCharacter) -> void:
 	_log("%s moves %d hexes" % [unit.name, points.size()], unit)
-	camera_rig.show_chase(unit)
-	var walk_time: float = points.size() * unit.get_node("Visual").step_time
-	await get_tree().create_timer(walk_time + 0.2).timeout
-	if unit.is_alive and unit.is_turn_active:
-		camera_rig.show_behind(unit, _nearest_opponent(unit))
+	if unit == player:
+		var walk_time: float = points.size() * unit.get_node("Visual").step_time
+		await get_tree().create_timer(walk_time + 0.2).timeout
+		if player.is_alive and player.is_turn_active:
+			_aim_camera(player)
 
 
 func _on_action_performed(user: BaseCharacter, action: ActionData, target: BaseCharacter, result: Dictionary) -> void:
-	if action.kind == ActionData.Kind.ATTACK and target and target != user:
-			camera_rig.show_attack(user, target)      # push in behind you
+	# Every attack gets a push-in, always from behind the player:
+	# your attacks face your target, enemy attacks face the enemy hitting you
+	if action.kind == ActionData.Kind.ATTACK and target and target != user and player and player.is_alive:
+		if user == player:
+			camera_rig.show_attack(player, target)
+		else:
+			camera_rig.show_attack(player, user)
 
 	if action.kind != ActionData.Kind.ATTACK:
 		_log("%s uses %s" % [user.name, action.display_name], user)
@@ -140,6 +152,17 @@ func _on_action_performed(user: BaseCharacter, action: ActionData, target: BaseC
 		_log("%s: %s on %s, %d dmg%s" % [user.name, action.display_name, target.name, result["damage"], crit], user)
 	else:
 		_log("%s: %s on %s, miss" % [user.name, action.display_name, target.name], user)
+
+
+# Behind the player, facing whoever matters right now: the acting enemy on enemy
+# turns, otherwise the nearest enemy
+func _aim_camera(active: BaseCharacter) -> void:
+	if player == null or not player.is_alive:
+		camera_rig.show_overview()
+	elif active != null and active != player and active.is_alive:
+		camera_rig.show_behind(player, active)
+	else:
+		camera_rig.show_behind(player, _nearest_opponent(player))
 
 
 func _nearest_opponent(unit: BaseCharacter) -> BaseCharacter:
@@ -159,7 +182,7 @@ func _nearest_opponent(unit: BaseCharacter) -> BaseCharacter:
 func _on_move_selected() -> void:
 	_reset_selection()
 	move_mode = true
-	camera_rig.show_overview()   # zoom out to pick a hex
+	camera_rig.show_plan(player, _nearest_opponent(player))   # lift a little to see the hexes
 	_refresh_highlights()
 
 
@@ -174,7 +197,7 @@ func _on_attack_selected(slot: int) -> void:
 	targets.sort_custom(func(a, b): return player.global_position.distance_to(a.global_position) < player.global_position.distance_to(b.global_position))
 	if targets.is_empty():
 		_log("No enemy in range for %s" % action.display_name)
-		camera_rig.show_behind(player, _nearest_opponent(player))
+		_aim_camera(player)
 	else:
 		_focus_target(0)
 	_refresh_highlights()
@@ -182,7 +205,7 @@ func _on_attack_selected(slot: int) -> void:
 
 func _on_selection_cancelled() -> void:
 	_reset_selection()
-	camera_rig.show_behind(player, _nearest_opponent(player))
+	_aim_camera(player)
 	_refresh_highlights()
 
 
@@ -197,6 +220,7 @@ func _reset_selection() -> void:
 	selected_slot = -1
 	targets.clear()
 	target_index = 0
+	hover_path.clear()
 
 
 func _selected_action() -> ActionData:
@@ -233,14 +257,36 @@ func _on_cell_clicked(cell: Vector2i) -> void:
 		return
 	if player.move_to(cell):
 		move_mode = false
+		hover_path.clear()
 		menu.clear_selection()
 	else:
 		_log("Can't move there")
 	_after_player_action()
 
 
+# Move mode: hovering a reachable hex previews the path to it
+func _on_cell_hovered(cell: Vector2i, on_board: bool) -> void:
+	if not move_mode or player == null or not player.is_turn_active:
+		return
+	hover_path.clear()
+	if on_board and cell != player.cell and player.get_reachable_cells().has(cell):
+		hover_path = grid.find_path(player.cell, cell)
+	_refresh_highlights()
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if player == null or not player.is_turn_active or selected_slot < 0 or targets.is_empty():
+	if player == null or not player.is_turn_active:
+		return
+
+	# Right-click cancels Move or an attack, like Esc
+	var right := event as InputEventMouseButton
+	if right and right.pressed and right.button_index == MOUSE_BUTTON_RIGHT and (move_mode or selected_slot >= 0):
+		get_viewport().set_input_as_handled()
+		menu.clear_selection()
+		_on_selection_cancelled()
+		return
+
+	if selected_slot < 0 or targets.is_empty():
 		return
 
 	# Click near an enemy on screen to attack it (works from the low camera too)
@@ -281,7 +327,8 @@ func _enemy_under_mouse(mouse: Vector2) -> BaseCharacter:
 	return best
 
 
-# HIGHLIGHTS: blue = can move, red = can hit (bright = focused), yellow = you
+# HIGHLIGHTS: faint blue = can move, brighter blue = hovered path, pale = destination,
+# red = can hit (bright = focused), yellow = you
 
 func _refresh_highlights() -> void:
 	var marks := {}
@@ -289,6 +336,8 @@ func _refresh_highlights() -> void:
 		if move_mode and player.can_move():
 			for c in player.get_reachable_cells():
 				marks[c] = MOVE_COLOR
+			for i in hover_path.size():
+				marks[hover_path[i]] = DEST_COLOR if i == hover_path.size() - 1 else PATH_COLOR
 		for i in targets.size():
 			if targets[i].is_alive:
 				marks[targets[i].cell] = FOCUS_COLOR if i == target_index else TARGET_COLOR
@@ -330,7 +379,7 @@ func _on_battle_ended(player_won: bool) -> void:
 	_log("Victory!" if player_won else "Defeat. The run resets.")
 	grid.set_highlights({})
 	menu.hide_menu()
-	camera_rig.show_overview()
+	_aim_camera(player)
 
 
 func _on_rewards_granted(gold: int, items: Dictionary) -> void:

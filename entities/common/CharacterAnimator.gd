@@ -29,6 +29,7 @@ func _ready() -> void:
 	character.attack_missed.connect(_on_missed)
 	character.character_died.connect(_on_died)
 	character.moved.connect(_on_moved)
+	character.targeted_by.connect(_on_targeted)
 	_play(&"idle")
 
 
@@ -45,6 +46,12 @@ func _on_moved(world_points: Array) -> void:
 		tween.tween_callback(face.bind(point))
 		tween.tween_property(character, "global_position", point, step_time)
 	tween.tween_callback(_play.bind(&"idle"))
+
+
+# Someone is acting on us: turn to face them
+func _on_targeted(user: BaseCharacter, _action: ActionData) -> void:
+	if user != character:
+		face(user.global_position)
 
 
 # Turn to face an attack target, play the animation, and lunge (placeholder feedback)
