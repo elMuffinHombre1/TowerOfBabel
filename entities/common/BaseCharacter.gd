@@ -11,6 +11,7 @@ signal character_died(character: BaseCharacter)
 signal turn_ended(character: BaseCharacter)
 signal status_effects_changed(effects: Dictionary)
 signal moved(world_points: Array)   # one world position per hex walked, for animation
+signal targeted_by(user: BaseCharacter, action: ActionData)   # emitted on the target before an action lands on it
 
 @export var stats: CharacterStats
 @export var is_player_controlled: bool = false
@@ -21,7 +22,7 @@ var current_ap: int
 
 var is_alive: bool = true
 var is_turn_active: bool = false
-var has_attacked_this_turn: bool = false
+var has_acted_this_turn: bool = false   # one action per turn: an attack OR an item
 var has_moved_this_turn: bool = false
 
 var status_effects: Dictionary = {}
@@ -78,15 +79,14 @@ func spend_ap(cost: int) -> bool:
 	return true
 
 
-# MOVEMENT (one move per turn, before attacking, up to speed / 2 rounded up)
+# MOVEMENT (one move per turn, separate from the action, up to speed / 2 rounded up)
 
 func get_move_range() -> int:
 	return ceili(stats.speed / 2.0)
 
 
 func can_move() -> bool:
-	return is_alive and is_turn_active and grid != null \
-		and not has_moved_this_turn and not has_attacked_this_turn
+	return is_alive and is_turn_active and grid != null and not has_moved_this_turn
 
 
 # { cell: steps } the UI uses this to highlight where you can walk
@@ -113,7 +113,14 @@ func move_to(target_cell: Vector2i) -> bool:
 	for step in path:
 		points.append(grid.cell_to_world(step))
 	moved.emit(points)
+	_end_turn_if_done()
 	return true
+
+
+# Moved and acted (an item; an attack already ends the turn): nothing left to do
+func _end_turn_if_done() -> void:
+	if is_turn_active and has_acted_this_turn and has_moved_this_turn:
+		end_turn()
 
 
 # Range and line of sight check for an attack on target
@@ -143,9 +150,9 @@ func can_use(action: ActionData) -> bool:
 
 	match action.kind:
 		ActionData.Kind.ATTACK:
-			return not has_attacked_this_turn
+			return not has_acted_this_turn
 		ActionData.Kind.CONSUMABLE:
-			return get_item_count(action.item_id) > 0
+			return not has_acted_this_turn and get_item_count(action.item_id) > 0
 	return false
 
 
@@ -177,8 +184,9 @@ func perform_action(action: ActionData, target: BaseCharacter = null) -> bool:
 
 func _do_attack(action: ActionData, target: BaseCharacter) -> void:
 	spend_ap(action.ap_cost)
-	has_attacked_this_turn = true
+	has_acted_this_turn = true
 
+	target.targeted_by.emit(self, action)   # the target turns to face us
 	var result := DamageCalculator.resolve_attack(stats, target.stats, action)
 	action_performed.emit(self, action, target, result)
 
@@ -188,17 +196,19 @@ func _do_attack(action: ActionData, target: BaseCharacter) -> void:
 		target.attack_missed.emit(self)
 
 	gain_ap(action.ap_gain)   # basic attack gives AP, hit or miss
-	end_turn()                # one attack per turn
+	end_turn()                # attacking ends the turn
 
 
 func _do_consumable(action: ActionData) -> void:
 	if not consume_item(action.item_id):
 		return
 	spend_ap(action.ap_cost)
+	has_acted_this_turn = true   # an item uses up the action: no attack this turn
 	if action.heal_amount > 0:
 		heal(action.heal_amount)
 	action_performed.emit(self, action, self, {})
-	# Consumables don't end the turn
+	# You can still move if you haven't; otherwise the turn is over
+	_end_turn_if_done()
 
 
 # STATUS EFFECTS (potency stacks, longer duration kept, tick at turn end)
@@ -247,7 +257,7 @@ func start_turn() -> bool:
 	if not is_alive:
 		return false
 	is_turn_active = true
-	has_attacked_this_turn = false
+	has_acted_this_turn = false
 	has_moved_this_turn = false
 	gain_ap(stats.ap_per_turn)
 

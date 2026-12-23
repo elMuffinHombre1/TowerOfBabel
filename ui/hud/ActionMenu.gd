@@ -7,6 +7,7 @@ extends CanvasLayer
 #   3  Special Attack   -> same
 #   4  Items >          -> item list (1, 2, 3... to use, Esc to go back)
 #   5  End Turn
+# One action per turn: an attack OR an item. Move is separate (once per turn).
 # Esc cancels Move or a selected attack.
 # Builds its own UI in code, so it only needs adding to the scene (or with .new()).
 
@@ -105,6 +106,8 @@ func refresh() -> void:
 	if player == null:
 		return
 	var hint := "Choose an action"
+	if player.has_acted_this_turn:
+		hint = "Action used: move, or end your turn"
 	match mode:
 		Mode.MOVE:
 			hint = "Hover a hex to preview, click to walk  (Esc to cancel)"

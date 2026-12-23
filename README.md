@@ -9,7 +9,7 @@ Turn-based roguelike built in **Godot 4.7** (GDScript). 3D characters on a flat 
 3. The battle log prints to the **Output** panel.
 
 **Your turn** (command menu, bottom right)
-- `1` Move: faint **blue** hexes show where you can go; hover one to preview the path, click to walk (once per turn, before attacking)
+- `1` Move: faint **blue** hexes show where you can go; hover one to preview the path, click to walk (once per turn)
 - `2` Basic Attack / `3` Special Attack: click a **red** enemy, or `Tab` / arrow keys to cycle and `Enter` to confirm
 - `4` Items, `5` End Turn. `Esc` or right-click cancels Move or an attack
 
@@ -27,12 +27,14 @@ Turn-based roguelike built in **Godot 4.7** (GDScript). 3D characters on a flat 
 ## Combat rules
 
 - Turn order by speed (initiative queue); on a tie, non-players go first
-- Flat-top hex grid; move range = speed ÷ 2 rounded up; one move per turn, before attacking
-- One attack per turn (basic or special), which ends the turn; potions don't end it
+- Flat-top hex grid; move range = speed ÷ 2 rounded up
+- One move plus one action per turn. The action is an attack (basic or special) or an item, never both
+- Attacking ends the turn; after an item you can still move, and the turn ends once you have
 - Basic attack: 0 AP, gives +1 AP. Special attack: costs AP. Everyone gains AP each turn (capped)
 - Hit chance = action accuracy + attacker accuracy − target evasion (5–95%)
 - Defence and magic defence are % reduction (max 75%); crits deal 2×
 - Line of sight is set per attack; walls block it, units don't
+- Anyone targeted by an action turns to face whoever did it
 - Status effects stack potency and tick at the end of the owner's turn
 - Win: gold from enemies plus a chance of a potion. Lose: the whole run resets
 
