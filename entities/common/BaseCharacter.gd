@@ -1,5 +1,5 @@
 class_name BaseCharacter
-extends CharacterBody2D
+extends CharacterBody3D
 
 signal health_changed(current_health: int, max_health: int)
 signal ap_changed(current_ap: int, max_ap: int)

@@ -1,6 +1,6 @@
 # Tower of Babel
 
-Turn-based roguelike built in **Godot 4.7** (GDScript, 2D).
+Turn-based roguelike built in **Godot 4.7** (GDScript). 3D characters on a flat hex grid, TFT-style board with cinematic attack shots.
 
 ## Running it
 
@@ -8,10 +8,20 @@ Turn-based roguelike built in **Godot 4.7** (GDScript, 2D).
 2. Press **F5**. The main scene is `main/BattleTest.tscn`, a test fight on a hex board.
 3. The battle log prints to the **Output** panel.
 
-**Your turn**
-- Click a **blue** hex to move (once per turn, before attacking)
-- Click a **red** enemy to attack it
-- `1` / `2` select basic or special attack, `3` drinks a potion, `Enter` ends your turn
+**Your turn** (command menu, bottom right)
+- `1` Move: the camera zooms out, click a **blue** hex (once per turn, before attacking)
+- `2` Basic Attack / `3` Special Attack: click a **red** enemy, or `Tab` / arrow keys to cycle and `Enter` to confirm
+- `4` Items, `5` End Turn. `Esc` cancels Move or an attack
+
+**HUD**
+- Top left: player name, HP bar (turns red at 30% or below) and AP
+- Top right: combat log of the last 10 actions, blue for you, red for enemies
+
+**Camera** (Expedition 33 style, every change is an eased glide)
+- Default: low over the shoulder of whoever's turn it is, facing their nearest enemy
+- Move: zooms out to a TFT-style board view; while walking it follows behind the character
+- Picking a target swings to frame it; your attacks push in behind you; enemy attacks play out without moving the camera
+- Hold `Space` to peek at the whole board; mouse wheel zooms and `Q` / `E` rotate the board view
 
 ## Combat rules
 
@@ -29,11 +39,14 @@ Turn-based roguelike built in **Godot 4.7** (GDScript, 2D).
 
 | Folder | What's in it |
 |---|---|
-| `core/` | Turn order, hex grid, RNG and run state (autoloads: `RNG`, `RunState`) |
+| `core/` | Turn order, hex grid, camera rig, RNG and run state (autoloads: `RNG`, `RunState`) |
 | `combat/` | Actions (`ActionData` + `.tres`), damage maths, post-combat rewards |
 | `entities/` | Characters: shared base, player, enemies and enemy AI |
 | `dungeon/rooms/` | Encounters (`EncounterData` + `.tres`): board size, walls, spawns, enemies |
+| `ui/hud/` | Command menu (`ActionMenu`), player HP panel (`PlayerHud`), combat log (`CombatLog`) |
 | `main/` | Test battle scene |
 | `items/`, `ui/`, `shared/` | Placeholders for later |
+
+Characters are coloured capsules for now. To use a real model, put it inside the `Visual` node of a character scene and delete the `Body` and `Facing` placeholders: `CharacterAnimator` finds its AnimationPlayer and plays animations named `idle`, `walk`, `attack`, `special`, `use_item`, `hurt`, `dodge`, `die`.
 
 New enemies need no code: make a scene inherited from `entities/common/BaseCharacter.tscn`, give it a stats `.tres` and an actions list, then add it to an encounter.

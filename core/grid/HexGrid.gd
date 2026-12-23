@@ -1,9 +1,11 @@
 class_name HexGrid
-extends Node2D
+extends Node3D
 
-# Flat-top hex board. Cells use AXIAL coordinates: Vector2i(q, r).
+# Flat-top hex board laid on the floor (X/Z plane). The RULES are still a 2D grid:
+# cells use AXIAL coordinates Vector2i(q, r). Only drawing and clicking are 3D.
+# Look: a solid flat board underneath, the hexes drawn over it as thin see-through
+# tiles with outlines, and walls as raised hex pillars.
 # Encounters are written in (column, row) and converted with offset_to_axial().
-# Draws itself with plain shapes, so no TileSet or art is needed yet.
 
 signal cell_clicked(cell: Vector2i)
 
@@ -12,20 +14,45 @@ const DIRECTIONS: Array[Vector2i] = [
 	Vector2i(-1, 0), Vector2i(-1, 1), Vector2i(0, 1),
 ]
 
-@export var hex_size: float = 40.0   # centre to corner, in pixels
-@export var floor_color: Color = Color(0.82, 0.84, 0.80)
-@export var wall_color: Color = Color(0.25, 0.27, 0.30)
-@export var line_color: Color = Color(0.15, 0.15, 0.18)
+@export var hex_size: float = 1.0          # centre to corner, in metres
+@export var tile_gap: float = 0.06         # space between a hex and its outline
+@export var wall_height: float = 0.9
+@export var wall_color: Color = Color(0.24, 0.23, 0.27)
+
+@export_group("Board")
+@export var board_color: Color = Color(0.30, 0.27, 0.24)   # the flat slab under the hexes
+@export var board_margin: float = 0.8                      # how far the slab reaches past the outer hexes
+@export var board_thickness: float = 0.3
+
+@export_group("Hex overlay")
+@export var floor_color: Color = Color(0.85, 0.82, 0.74)   # tint of each hex drawn on the board
+@export var floor_alpha: float = 0.12                      # 0 = invisible, 1 = solid
+@export var line_color: Color = Color(0.92, 0.89, 0.80, 0.55)
 
 var cells: Dictionary = {}       # { Vector2i: true }  every hex on the board
 var walls: Dictionary = {}       # { Vector2i: true }  block movement and line of sight
 var occupants: Dictionary = {}   # { Vector2i: BaseCharacter }
-var highlights: Dictionary = {}  # { Vector2i: Color }
+var highlights: Dictionary = {}  # { Vector2i: Color }  alpha = how strongly to tint
+
+var _tiles: Dictionary = {}      # { Vector2i: MeshInstance3D }
+var _materials: Dictionary = {}  # { Color: StandardMaterial3D }  cache
+var _floor_mesh: CylinderMesh
+var _wall_mesh: CylinderMesh
+var _decor: Array[Node3D] = []   # board slab and outline mesh, rebuilt with the board
+
+const OVERLAY_HEIGHT := 0.01     # hexes sit this thin on top of the board
+const LINE_LIFT := 0.015         # outlines just above the hexes
 
 
 # BUILDING THE BOARD
 
 func build(width: int, height: int, wall_offsets: Array[Vector2i]) -> void:
+	for tile in _tiles.values():
+		tile.queue_free()
+	for node in _decor:
+		node.queue_free()
+	_tiles.clear()
+	_decor.clear()
 	cells.clear()
 	walls.clear()
 	occupants.clear()
@@ -40,7 +67,84 @@ func build(width: int, height: int, wall_offsets: Array[Vector2i]) -> void:
 		if cells.has(c):
 			walls[c] = true
 
-	queue_redraw()
+	_floor_mesh = _make_hex_mesh(OVERLAY_HEIGHT)
+	_wall_mesh = _make_hex_mesh(wall_height)
+
+	_build_board_slab()
+	_build_outlines()
+
+	for cell in cells:
+		var tile := MeshInstance3D.new()
+		var is_wall: bool = walls.has(cell)
+		var h := wall_height if is_wall else OVERLAY_HEIGHT
+		tile.mesh = _wall_mesh if is_wall else _floor_mesh
+		tile.position = _cell_to_local(cell) + Vector3(0, h / 2.0, 0)
+		tile.rotation.y = PI / 2.0   # CylinderMesh corners start on +Z; turn so a corner points +X (flat-top)
+		tile.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if not is_wall else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		add_child(tile)
+		_tiles[cell] = tile
+
+	_refresh_tiles()
+
+
+# One flat slab under the whole grid; its top is the floor everyone stands on (y = 0)
+func _build_board_slab() -> void:
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	for cell in cells:
+		var p := _cell_to_local(cell)
+		lo = Vector2(minf(lo.x, p.x), minf(lo.y, p.z))
+		hi = Vector2(maxf(hi.x, p.x), maxf(hi.y, p.z))
+	var pad := hex_size + board_margin
+	var box := BoxMesh.new()
+	box.size = Vector3(hi.x - lo.x + pad * 2.0, board_thickness, hi.y - lo.y + pad * 2.0)
+	var slab := MeshInstance3D.new()
+	slab.mesh = box
+	slab.position = Vector3((lo.x + hi.x) / 2.0, -board_thickness / 2.0, (lo.y + hi.y) / 2.0)
+	var m := StandardMaterial3D.new()
+	m.albedo_color = board_color
+	m.roughness = 0.95
+	slab.material_override = m
+	add_child(slab)
+	_decor.append(slab)
+
+
+# Thin outline around every floor hex, all in one mesh
+func _build_outlines() -> void:
+	var mesh := ImmediateMesh.new()
+	mesh.surface_begin(Mesh.PRIMITIVE_LINES)
+	var r := hex_size - tile_gap * 0.5
+	for cell in cells:
+		if walls.has(cell):
+			continue
+		var c := _cell_to_local(cell)
+		for i in 6:
+			var a := deg_to_rad(60.0 * i)
+			var b := deg_to_rad(60.0 * (i + 1))
+			mesh.surface_add_vertex(c + Vector3(cos(a) * r, LINE_LIFT, sin(a) * r))
+			mesh.surface_add_vertex(c + Vector3(cos(b) * r, LINE_LIFT, sin(b) * r))
+	mesh.surface_end()
+	var lines := MeshInstance3D.new()
+	lines.mesh = mesh
+	lines.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = line_color
+	lines.material_override = m
+	add_child(lines)
+	_decor.append(lines)
+
+
+# A 6-sided cylinder is a hex prism
+func _make_hex_mesh(h: float) -> CylinderMesh:
+	var m := CylinderMesh.new()
+	m.radial_segments = 6
+	m.rings = 1
+	m.height = h
+	m.top_radius = hex_size - tile_gap
+	m.bottom_radius = hex_size - tile_gap
+	return m
 
 
 # (column, row) on a rectangular flat-top board -> axial (q, r)
@@ -52,13 +156,18 @@ func offset_to_axial(offset: Vector2i) -> Vector2i:
 
 # COORDINATE MATHS
 
-func cell_to_world(cell: Vector2i) -> Vector2:
+func _cell_to_local(cell: Vector2i) -> Vector3:
 	var x := hex_size * 1.5 * cell.x
-	var y := hex_size * sqrt(3.0) * (cell.y + cell.x / 2.0)
-	return to_global(Vector2(x, y))
+	var z := hex_size * sqrt(3.0) * (cell.y + cell.x / 2.0)
+	return Vector3(x, 0.0, z)
 
 
-# Takes a LOCAL position (use get_local_mouse_position())
+# World position of a hex on the board surface (where a character stands)
+func cell_to_world(cell: Vector2i) -> Vector3:
+	return to_global(_cell_to_local(cell))
+
+
+# Takes a LOCAL position on the floor plane (x, z)
 func local_to_cell(p: Vector2) -> Vector2i:
 	var q := (2.0 / 3.0 * p.x) / hex_size
 	var r := (-1.0 / 3.0 * p.x + sqrt(3.0) / 3.0 * p.y) / hex_size
@@ -92,6 +201,24 @@ func neighbours(cell: Vector2i) -> Array[Vector2i]:
 		if cells.has(n):
 			result.append(n)
 	return result
+
+
+# Centre of the board and roughly how big it is, for the camera
+func get_center() -> Vector3:
+	if cells.is_empty():
+		return global_position
+	var sum := Vector3.ZERO
+	for cell in cells:
+		sum += cell_to_world(cell)
+	return sum / cells.size()
+
+
+func get_radius() -> float:
+	var c := get_center()
+	var r := 0.0
+	for cell in cells:
+		r = maxf(r, c.distance_to(cell_to_world(cell)))
+	return r + hex_size
 
 
 # QUERIES
@@ -200,38 +327,59 @@ func move_unit(unit: BaseCharacter, path: Array[Vector2i]) -> void:
 func _on_unit_died(unit: BaseCharacter) -> void:
 	if occupants.get(unit.cell) == unit:
 		occupants.erase(unit.cell)
-	queue_redraw()
 
 
 # DRAWING
 
 func set_highlights(new_highlights: Dictionary) -> void:
 	highlights = new_highlights
-	queue_redraw()
+	_refresh_tiles()
 
 
-func _draw() -> void:
-	for cell in cells:
-		var centre := to_local(cell_to_world(cell))
-		var points := _hex_corners(centre)
-		draw_colored_polygon(points, wall_color if walls.has(cell) else floor_color)
-		if highlights.has(cell):
-			draw_colored_polygon(points, highlights[cell])
-		points.append(points[0])
-		draw_polyline(points, line_color, 1.5)
+# Walls: solid, tinted toward a highlight. Floor hexes: see-through overlay, and a
+# highlight replaces the faint default tint with its own colour and alpha.
+func _refresh_tiles() -> void:
+	for cell in _tiles:
+		var color: Color
+		if walls.has(cell):
+			color = wall_color
+			if highlights.has(cell):
+				var h: Color = highlights[cell]
+				color = wall_color.lerp(Color(h.r, h.g, h.b), h.a)
+		elif highlights.has(cell):
+			color = highlights[cell]
+		else:
+			color = Color(floor_color.r, floor_color.g, floor_color.b, floor_alpha)
+		_tiles[cell].material_override = _material_for(color)
 
 
-func _hex_corners(centre: Vector2) -> PackedVector2Array:
-	var points := PackedVector2Array()
-	for i in 6:
-		var angle := deg_to_rad(60.0 * i)   # flat-top: first corner points right
-		points.append(centre + Vector2(cos(angle), sin(angle)) * hex_size)
-	return points
+func _material_for(color: Color) -> StandardMaterial3D:
+	if not _materials.has(color):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = color
+		m.roughness = 0.9
+		if color.a < 1.0:
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_materials[color] = m
+	return _materials[color]
 
+
+# CLICKING: cast a ray from the camera through the mouse onto the floor
 
 func _unhandled_input(event: InputEvent) -> void:
 	var click := event as InputEventMouseButton
-	if click and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
-		var cell := local_to_cell(get_local_mouse_position())
-		if cells.has(cell):
-			cell_clicked.emit(cell)
+	if click == null or not click.pressed or click.button_index != MOUSE_BUTTON_LEFT:
+		return
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	var origin := camera.project_ray_origin(click.position)
+	var direction := camera.project_ray_normal(click.position)
+	var hit = Plane(Vector3.UP, global_position.y).intersects_ray(origin, direction)
+	if hit == null:
+		return
+	var local := to_local(hit)
+	var cell := local_to_cell(Vector2(local.x, local.z))
+	if cells.has(cell):
+		cell_clicked.emit(cell)

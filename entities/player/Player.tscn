@@ -13,5 +13,5 @@ script = ExtResource("2_script")
 stats = ExtResource("3_stats")
 actions = Array[ExtResource("4_actiondata")]([ExtResource("5_basic"), ExtResource("6_special"), ExtResource("7_potion")])
 
-[node name="Placeholder" parent="." index="0"]
-modulate = Color(0.55, 0.75, 1, 1)
+[node name="Visual" parent="." index="0"]
+tint = Color(0.35, 0.6, 1, 1)
