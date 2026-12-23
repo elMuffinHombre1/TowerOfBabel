@@ -121,10 +121,7 @@ func _on_unit_moved(points: Array, unit: BaseCharacter) -> void:
 
 func _on_action_performed(user: BaseCharacter, action: ActionData, target: BaseCharacter, result: Dictionary) -> void:
 	if action.kind == ActionData.Kind.ATTACK and target and target != user:
-		if user.is_player_controlled:
 			camera_rig.show_attack(user, target)      # push in behind you
-		else:
-			camera_rig.show_reverse(user, target)     # from behind the one being hit
 
 	if action.kind != ActionData.Kind.ATTACK:
 		print("  %s uses %s" % [user.name, action.display_name])
