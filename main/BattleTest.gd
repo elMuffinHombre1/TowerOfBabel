@@ -137,8 +137,13 @@ func _on_unit_moved(points: Array, unit: BaseCharacter) -> void:
 
 
 func _on_action_performed(user: BaseCharacter, action: ActionData, target: BaseCharacter, result: Dictionary) -> void:
-	if action.kind == ActionData.Kind.ATTACK and target and target != user:
-			camera_rig.show_attack(user, target)      # push in behind you
+	# Every attack gets a push-in, always from behind the player:
+	# your attacks face your target, enemy attacks face the enemy hitting you
+	if action.kind == ActionData.Kind.ATTACK and target and target != user and player and player.is_alive:
+		if user == player:
+			camera_rig.show_attack(player, target)
+		else:
+			camera_rig.show_attack(player, user)
 
 	if action.kind != ActionData.Kind.ATTACK:
 		_log("%s uses %s" % [user.name, action.display_name], user)
